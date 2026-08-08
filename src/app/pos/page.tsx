@@ -95,6 +95,7 @@ export default function POSPage() {
   const [customerId, setCustomerId] = useState("");
   const [unknownBarcode, setUnknownBarcode] = useState("");
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const [showProducts, setShowProducts] = useState(false);
 
   const [showPayment, setShowPayment] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card" | "eft" | "voucher" | "split">("cash");
@@ -492,48 +493,71 @@ export default function POSPage() {
           </div>
         </div>
 
-        <div className="flex-1 lg:overflow-y-auto">
-          {filtered.length === 0 ? (
-            <EmptyState
-              icon={<ShoppingBag className="w-6 h-6 text-dark-500" />}
-              title="No products found"
-              message="Try a different search term or category."
-            />
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 content-start">
-              {filtered.map((product) => (
-                <button
-                  key={product.id}
-                  onClick={() => addToCart(product)}
-                  disabled={product.stock <= 0}
-                  className="glass-card rounded-xl p-3 text-left hover:border-gold-400/40 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed group"
-                >
-                  <div className="w-full aspect-[4/3] bg-dark-800 rounded-lg mb-2.5 flex items-center justify-center overflow-hidden">
-                    {product.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={product.imageUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <ShoppingBag className="w-7 h-7 text-dark-600 group-hover:text-gold-400 transition-colors" />
-                    )}
-                  </div>
-                  <p className="text-sm font-medium text-white line-clamp-2 leading-snug">{product.name}</p>
+        <div className="flex-1 min-h-0 flex flex-col">
+          <button
+            type="button"
+            onClick={() => setShowProducts((prev) => !prev)}
+            className="w-full mb-3 py-3 px-4 rounded-xl bg-dark-800 hover:bg-dark-700 border border-dark-700 text-white font-semibold flex items-center justify-between transition-colors"
+          >
+            <span>
+              {showProducts ? "Hide Products" : "Browse Products"}
+            </span>
+            <span className="text-xs text-dark-400">
+              {showProducts ? `${filtered.length} products` : "Search or scan to sell faster"}
+            </span>
+          </button>
 
-{product.categoryName && (
-  <span className="inline-block mt-1 px-2 py-1 rounded-full bg-dark-800 text-gold-400 text-[10px] font-medium">
-    {product.categoryName}
-  </span>
-)}
+          {showProducts && (
+            <div className="flex-1 lg:overflow-y-auto">
+              {filtered.length === 0 ? (
+                <EmptyState
+                  icon={<ShoppingBag className="w-6 h-6 text-dark-500" />}
+                  title="No products found"
+                  message="Try a different search term or category."
+                />
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 content-start pb-4">
+                  {filtered.map((product) => (
+                    <button
+                      key={product.id}
+                      onClick={() => addToCart(product)}
+                      disabled={product.stock <= 0}
+                      className="glass-card rounded-xl p-3 text-left hover:border-gold-400/40 active:scale-[0.98] transition-all disabled:opacity-40 disabled:cursor-not-allowed group"
+                    >
+                      <div className="w-full aspect-[4/3] bg-dark-800 rounded-lg mb-2.5 flex items-center justify-center overflow-hidden">
+                        {product.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={product.imageUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <ShoppingBag className="w-7 h-7 text-dark-600 group-hover:text-gold-400 transition-colors" />
+                        )}
+                      </div>
 
-<p className="text-gold-400 font-bold mt-2">{money(product.sellingPrice)}</p>
-                  <p
-                    className={`text-xs mt-0.5 ${
-                      product.stock <= 0 ? "text-red-400" : "text-dark-400"
-                    }`}
-                  >
-                    {product.stock <= 0 ? "Out of stock" : `${product.stock} in stock`}
-                  </p>
-                </button>
-              ))}
+                      <p className="text-sm font-medium text-white line-clamp-2 leading-snug">
+                        {product.name}
+                      </p>
+
+                      {product.categoryName && (
+                        <span className="inline-block mt-1 px-2 py-1 rounded-full bg-dark-800 text-gold-400 text-[10px] font-medium">
+                          {product.categoryName}
+                        </span>
+                      )}
+
+                      <p className="text-gold-400 font-bold mt-2">
+                        {money(product.sellingPrice)}
+                      </p>
+
+                      <p
+                        className={`text-xs mt-0.5 ${
+                          product.stock <= 0 ? "text-red-400" : "text-dark-400"
+                        }`}
+                      >
+                        {product.stock <= 0 ? "Out of stock" : `${product.stock} in stock`}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -811,18 +835,25 @@ export default function POSPage() {
           </div>
         )}
 
-        <button
-          onClick={checkout}
-          disabled={
-            processing ||
-            (paymentMethod === "cash" && tendered < total && !customerId) ||
-            (paymentMethod === "split" && splitRemaining > 0.005 && !customerId) ||
-            (paymentMethod === "split" && splitRemaining < -0.005)
-          }
-          className="w-full py-3.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          {processing ? "Processing..." : "Complete Sale"}
-        </button>
+        <div className="sticky bottom-0 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 pt-3 pb-2 sm:pb-1 bg-dark-950/95 backdrop-blur-md border-t border-dark-800">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <span className="text-sm text-dark-400">Amount to complete</span>
+            <span className="text-lg font-bold text-gold-400">{money(total)}</span>
+          </div>
+
+          <button
+            onClick={checkout}
+            disabled={
+              processing ||
+              (paymentMethod === "cash" && tendered < total && !customerId) ||
+              (paymentMethod === "split" && splitRemaining > 0.005 && !customerId) ||
+              (paymentMethod === "split" && splitRemaining < -0.005)
+            }
+            className="w-full py-3.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {processing ? "Processing..." : `Complete Sale • ${money(total)}`}
+          </button>
+        </div>
       </Modal>
 
       {/* Receipt */}

@@ -39,7 +39,6 @@ async function reset() {
   await db.delete(suppliers);
 
   await db.delete(notifications);
-  await db.delete(settings);
 
   console.log("Database reset complete.");
   process.exit(0);

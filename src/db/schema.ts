@@ -25,6 +25,7 @@ export const users = pgTable("users", {
   username: varchar("username", { length: 50 }).notNull().unique(),
   password: varchar("password", { length: 255 }).notNull(),
   fullName: varchar("full_name", { length: 100 }).notNull(),
+  displayName: varchar("display_name", { length: 100 }),
   role: userRoleEnum("role").notNull().default("owner"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
