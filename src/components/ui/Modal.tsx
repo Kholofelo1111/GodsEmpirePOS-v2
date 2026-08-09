@@ -26,7 +26,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = "max-
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center pt-4 px-2 sm:p-4 pb-24 sm:pb-4">
+    <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center pt-20 px-2 sm:p-4 pb-24 sm:pb-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
         className={`relative w-full ${maxWidth} glass-card rounded-t-2xl sm:rounded-2xl animate-slideUp max-h-[92vh] flex flex-col overflow-hidden`}
