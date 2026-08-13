@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Save, Building2, Receipt, Bell, Database, CheckCircle, Crown, Users } from "lucide-react";
+import { Save, Building2, Receipt, Bell, Database, CheckCircle, Crown, Users, CalendarDays } from "lucide-react";
 import PageHeader from "@/components/ui/PageHeader";
 import Spinner from "@/components/ui/Spinner";
 import { Field, inputClass, textareaClass } from "@/components/ui/Field";
@@ -29,7 +29,9 @@ export default function SettingsPage() {
   const [staff, setStaff] = useState<any[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffLoaded, setStaffLoaded] = useState(false);
-  const [staffDate, setStaffDate] = useState("");
+  const [staffDate, setStaffDate] = useState(
+    () => new Date().toLocaleDateString("en-CA")
+  );
   const [cashUp, setCashUp] = useState<any>(null);
   const [cashUpLoading, setCashUpLoading] = useState(false);
   const [staffError, setStaffError] = useState("");
@@ -364,7 +366,7 @@ export default function SettingsPage() {
 
         {tab === "staff" && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-white">Staff Management</h2>
                 <p className="text-sm text-dark-400 mt-1">
@@ -372,35 +374,41 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={staffDate}
-                  onChange={(e) => {
-                    setStaffDate(e.target.value);
+              <div className="flex flex-col sm:flex-row sm:items-end gap-2 w-full md:w-auto">
+                <div className="w-full sm:w-auto">
+                  <label className="flex items-center gap-2 text-xs text-dark-400 mb-1.5">
+                    <CalendarDays className="w-4 h-4 text-gold-400" />
+                    Cash-up date
+                  </label>
+                  <div className="relative w-full sm:w-auto">
+                    <input
+                      type="date"
+                      value={staffDate}
+                      onChange={(e) => {
+                        setStaffDate(e.target.value);
+                        setStaffLoaded(false);
+                      }}
+                      className={`${inputClass} w-full sm:w-auto`}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => {
+                    setStaffDate(new Date().toLocaleDateString("en-CA"));
                     setStaffLoaded(false);
                   }}
-                  className={`${inputClass} w-auto`}
-                />
-
-                {staffDate && (
-                  <button
-                    onClick={() => {
-                      setStaffDate("");
-                      setStaffLoaded(false);
-                    }}
-                    className="px-3 py-2.5 rounded-xl bg-dark-800 text-dark-300 hover:text-white text-sm"
-                  >
-                    Today
-                  </button>
-                )}
+                  className="px-3 py-2.5 rounded-xl bg-dark-800 text-dark-300 hover:text-white text-sm"
+                >
+                  Today
+                </button>
 
                 <button
                   onClick={() => {
                     setShowAddStaff(!showAddStaff);
                     setStaffError("");
                   }}
-                  className="flex items-center gap-2 px-4 py-2.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity"
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity"
                 >
                   <Users className="w-4 h-4" />
                   {showAddStaff ? "Cancel" : "Add Staff"}
