@@ -9,9 +9,17 @@ interface ModalProps {
   title: string;
   children: ReactNode;
   maxWidth?: string;
+  className?: string;
 }
 
-export default function Modal({ open, onClose, title, children, maxWidth = "max-w-md" }: ModalProps) {
+export default function Modal({
+  open,
+  onClose,
+  title,
+  children,
+  maxWidth = "max-w-md",
+  className = "",
+}: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -29,7 +37,7 @@ export default function Modal({ open, onClose, title, children, maxWidth = "max-
     <div className="fixed inset-0 z-[100] flex items-start sm:items-center justify-center pt-20 px-2 sm:p-4 pb-24 sm:pb-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div
-        className={`relative w-full ${maxWidth} glass-card rounded-t-2xl sm:rounded-2xl animate-slideUp max-h-[92vh] flex flex-col overflow-hidden`}
+        className={`relative w-full ${maxWidth} glass-card rounded-t-2xl sm:rounded-2xl animate-slideUp max-h-[92vh] flex flex-col overflow-hidden ${className}`}
       >
         <div className="flex-shrink-0 flex items-center justify-between p-5 sm:p-6 pb-4 border-b border-dark-800">
           <h3 className="text-lg font-bold text-white">{title}</h3>

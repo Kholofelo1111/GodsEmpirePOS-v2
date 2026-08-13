@@ -400,7 +400,12 @@ export default function CustomersPage() {
       )}
 
       {/* Add customer */}
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Customer">
+      <Modal
+        open={showAdd}
+        onClose={() => setShowAdd(false)}
+        title="Add Customer"
+        className="sm:-translate-y-8"
+      >
         <form onSubmit={add} className="space-y-4">
           {error && (
             <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-3 text-red-400 text-sm">
@@ -416,25 +421,15 @@ export default function CustomersPage() {
               required
             />
           </Field>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="Phone">
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                className={inputClass}
-                placeholder="+27..."
-              />
-            </Field>
-            <Field label="Email">
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className={inputClass}
-              />
-            </Field>
-          </div>
+          <Field label="Phone">
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              className={inputClass}
+              placeholder="+27..."
+            />
+          </Field>
           <Field label="Address">
             <textarea
               value={form.address}
