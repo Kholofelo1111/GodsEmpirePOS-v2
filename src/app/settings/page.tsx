@@ -29,6 +29,9 @@ export default function SettingsPage() {
   const [staff, setStaff] = useState<any[]>([]);
   const [staffLoading, setStaffLoading] = useState(false);
   const [staffLoaded, setStaffLoaded] = useState(false);
+  const [staffDate, setStaffDate] = useState("");
+  const [cashUp, setCashUp] = useState<any>(null);
+  const [cashUpLoading, setCashUpLoading] = useState(false);
   const [staffError, setStaffError] = useState("");
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [staffSaving, setStaffSaving] = useState(false);
@@ -46,7 +49,7 @@ export default function SettingsPage() {
     setStaffLoading(true);
     setStaffError("");
 
-    fetch("/api/staff")
+    fetch(`/api/staff${staffDate ? `?date=${staffDate}` : ""}`)
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) throw new Error(data.error || "Failed to load staff");
@@ -60,7 +63,30 @@ export default function SettingsPage() {
         setStaffError(err.message || "Failed to load staff");
       })
       .finally(() => setStaffLoading(false));
-  }, [tab, staffLoaded]);
+  }, [tab, staffLoaded, staffDate]);
+
+  useEffect(() => {
+    if (tab !== "staff" || !staffDate) {
+      setCashUp(null);
+      return;
+    }
+
+    setCashUpLoading(true);
+
+    fetch(`/api/cash-up?date=${staffDate}`)
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok) {
+          throw new Error(data.error || "Failed to load cash-up");
+        }
+        return data;
+      })
+      .then(setCashUp)
+      .catch((err) => {
+        setStaffError(err.message || "Failed to load cash-up");
+      })
+      .finally(() => setCashUpLoading(false));
+  }, [tab, staffDate]);
 
   useEffect(() => {
     fetch("/api/settings")
@@ -92,7 +118,9 @@ export default function SettingsPage() {
     setStaffError("");
 
     try {
-      const res = await fetch("/api/staff");
+      const res = await fetch(
+        `/api/staff${staffDate ? `?date=${staffDate}` : ""}`
+      );
       const data = await res.json();
 
       if (!res.ok) {
@@ -344,16 +372,40 @@ export default function SettingsPage() {
                 </p>
               </div>
 
-              <button
-                onClick={() => {
-                  setShowAddStaff(!showAddStaff);
-                  setStaffError("");
-                }}
-                className="flex items-center gap-2 px-4 py-2.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity"
-              >
-                <Users className="w-4 h-4" />
-                {showAddStaff ? "Cancel" : "Add Staff"}
-              </button>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={staffDate}
+                  onChange={(e) => {
+                    setStaffDate(e.target.value);
+                    setStaffLoaded(false);
+                  }}
+                  className={`${inputClass} w-auto`}
+                />
+
+                {staffDate && (
+                  <button
+                    onClick={() => {
+                      setStaffDate("");
+                      setStaffLoaded(false);
+                    }}
+                    className="px-3 py-2.5 rounded-xl bg-dark-800 text-dark-300 hover:text-white text-sm"
+                  >
+                    Today
+                  </button>
+                )}
+
+                <button
+                  onClick={() => {
+                    setShowAddStaff(!showAddStaff);
+                    setStaffError("");
+                  }}
+                  className="flex items-center gap-2 px-4 py-2.5 gold-gradient text-dark-950 font-semibold rounded-xl hover:opacity-90 transition-opacity"
+                >
+                  <Users className="w-4 h-4" />
+                  {showAddStaff ? "Cancel" : "Add Staff"}
+                </button>
+              </div>
             </div>
 
             {staffError && (
@@ -361,6 +413,264 @@ export default function SettingsPage() {
                 {staffError}
               </div>
             )}
+
+            {staffDate && (
+              <section className="rounded-2xl bg-dark-900 border border-dark-700 p-5 md:p-6">
+                <div className="flex items-center justify-between gap-3 mb-5">
+                  <div>
+                    <h3 className="text-lg font-semibold text-white">
+                      Cash-Up Summary
+                    </h3>
+                    <p className="text-xs text-dark-400 mt-1">
+                      Daily sales and payment breakdown for {staffDate}
+                    </p>
+                  </div>
+
+                  {cashUpLoading && (
+                    <span className="text-xs text-dark-400">
+                      Loading...
+                    </span>
+                  )}
+                </div>
+
+                {cashUp && !cashUpLoading && (
+                  <>
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+                      <div className="bg-dark-800 rounded-xl p-4">
+                        <p className="text-xs text-dark-400">Total Sales</p>
+                        <p className="text-xl font-bold text-green-400 mt-1">
+                          R{Number(cashUp.total ?? 0).toFixed(2)}
+                        </p>
+                      </div>
+
+                      <div className="bg-dark-800 rounded-xl p-4">
+                        <p className="text-xs text-dark-400">Transactions</p>
+                        <p className="text-xl font-bold text-white mt-1">
+                          {cashUp.transactions ?? 0}
+                        </p>
+                      </div>
+
+                      <div className="bg-dark-800 rounded-xl p-4">
+                        <p className="text-xs text-dark-400">Cash</p>
+                        <p className="text-xl font-bold text-gold-400 mt-1">
+                          R{Number(
+                            cashUp.payments?.find((p: any) => p.method === "cash")?.amount ?? 0
+                          ).toFixed(2)}
+                        </p>
+                      </div>
+
+                      <div className="bg-dark-800 rounded-xl p-4">
+                        <p className="text-xs text-dark-400">Card</p>
+                        <p className="text-xl font-bold text-cyan-400 mt-1">
+                          R{Number(
+                            cashUp.payments?.find((p: any) => p.method === "card")?.amount ?? 0
+                          ).toFixed(2)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      <div>
+                        <h4 className="text-sm font-semibold text-white mb-3">
+                          Payment Breakdown
+                        </h4>
+
+                        {cashUp.payments?.length ? (
+                          <div className="space-y-2">
+                            {cashUp.payments.map((payment: any) => (
+                              <div
+                                key={payment.method}
+                                className="flex items-center justify-between bg-dark-800 rounded-xl px-4 py-3"
+                              >
+                                <span className="text-sm text-dark-300 capitalize">
+                                  {String(payment.method).replace(/_/g, " ")}
+                                </span>
+                                <span className="text-sm font-semibold text-white">
+                                  R{Number(payment.amount ?? 0).toFixed(2)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-dark-500">
+                            No payments recorded.
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <h4 className="text-sm font-semibold text-white mb-3">
+                          Products Sold
+                        </h4>
+
+                        {cashUp.productsSold?.length ? (
+                          <div className="space-y-2 max-h-64 overflow-y-auto">
+                            {cashUp.productsSold.map((product: any) => (
+                              <div
+                                key={product.productId}
+                                className="flex items-center justify-between bg-dark-800 rounded-xl px-4 py-3"
+                              >
+                                <div className="min-w-0">
+                                  <p className="text-sm text-white truncate">
+                                    {product.name}
+                                  </p>
+                                  <p className="text-xs text-dark-400">
+                                    {product.quantity} units
+                                  </p>
+                                </div>
+
+                                <span className="text-sm font-semibold text-gold-400 ml-3">
+                                  R{Number(product.revenue ?? 0).toFixed(2)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm text-dark-500">
+                            No products sold.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-6">
+                      <div className="flex items-center justify-between gap-3 mb-3">
+                        <div>
+                          <h4 className="text-sm font-semibold text-white">
+                            Cashier Reconciliation
+                          </h4>
+                          <p className="text-xs text-dark-400 mt-1">
+                            Sales and payment totals by staff member
+                          </p>
+                        </div>
+                      </div>
+
+                      {cashUp.cashierBreakdown?.length ? (
+                        <div className="rounded-xl border border-dark-700 overflow-hidden">
+                          <div className="overflow-x-auto">
+                            <table className="w-full min-w-[720px]">
+                              <thead className="bg-dark-800">
+                                <tr className="text-left text-xs text-dark-400">
+                                  <th className="px-4 py-3 font-medium">Staff</th>
+                                  <th className="px-4 py-3 font-medium">Transactions</th>
+                                  <th className="px-4 py-3 font-medium">Revenue</th>
+                                  <th className="px-4 py-3 font-medium">Cash</th>
+                                  <th className="px-4 py-3 font-medium">Card</th>
+                                  <th className="px-4 py-3 font-medium">Other</th>
+                                </tr>
+                              </thead>
+
+                              <tbody className="divide-y divide-dark-700">
+                                {cashUp.cashierBreakdown.map((cashier: any) => (
+                                  <tr
+                                    key={cashier.userId}
+                                    className="bg-dark-900 hover:bg-dark-800/70 transition-colors"
+                                  >
+                                    <td className="px-4 py-3">
+                                      <div>
+                                        <p className="text-sm font-medium text-white">
+                                          {cashier.name}
+                                        </p>
+                                        <p className="text-xs text-dark-500 capitalize">
+                                          {cashier.role}
+                                        </p>
+                                      </div>
+                                    </td>
+
+                                    <td className="px-4 py-3 text-sm text-dark-300">
+                                      {cashier.transactions}
+                                    </td>
+
+                                    <td className="px-4 py-3 text-sm font-semibold text-green-400">
+                                      R{Number(cashier.revenue ?? 0).toFixed(2)}
+                                    </td>
+
+                                    <td className="px-4 py-3 text-sm text-gold-400">
+                                      R{Number(cashier.cash ?? 0).toFixed(2)}
+                                    </td>
+
+                                    <td className="px-4 py-3 text-sm text-cyan-400">
+                                      R{Number(cashier.card ?? 0).toFixed(2)}
+                                    </td>
+
+                                    <td className="px-4 py-3 text-sm text-dark-300">
+                                      R{Number(cashier.other ?? 0).toFixed(2)}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+
+                              <tfoot className="bg-dark-800 border-t border-dark-700">
+                                <tr>
+                                  <td className="px-4 py-3 text-sm font-semibold text-white">
+                                    Total
+                                  </td>
+
+                                  <td className="px-4 py-3 text-sm font-semibold text-white">
+                                    {cashUp.cashierBreakdown.reduce(
+                                      (sum: number, cashier: any) =>
+                                        sum + Number(cashier.transactions ?? 0),
+                                      0
+                                    )}
+                                  </td>
+
+                                  <td className="px-4 py-3 text-sm font-semibold text-green-400">
+                                    R{cashUp.cashierBreakdown
+                                      .reduce(
+                                        (sum: number, cashier: any) =>
+                                          sum + Number(cashier.revenue ?? 0),
+                                        0
+                                      )
+                                      .toFixed(2)}
+                                  </td>
+
+                                  <td className="px-4 py-3 text-sm font-semibold text-gold-400">
+                                    R{cashUp.cashierBreakdown
+                                      .reduce(
+                                        (sum: number, cashier: any) =>
+                                          sum + Number(cashier.cash ?? 0),
+                                        0
+                                      )
+                                      .toFixed(2)}
+                                  </td>
+
+                                  <td className="px-4 py-3 text-sm font-semibold text-cyan-400">
+                                    R{cashUp.cashierBreakdown
+                                      .reduce(
+                                        (sum: number, cashier: any) =>
+                                          sum + Number(cashier.card ?? 0),
+                                        0
+                                      )
+                                      .toFixed(2)}
+                                  </td>
+
+                                  <td className="px-4 py-3 text-sm font-semibold text-dark-200">
+                                    R{cashUp.cashierBreakdown
+                                      .reduce(
+                                        (sum: number, cashier: any) =>
+                                          sum + Number(cashier.other ?? 0),
+                                        0
+                                      )
+                                      .toFixed(2)}
+                                  </td>
+                                </tr>
+                              </tfoot>
+                            </table>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-dark-800 px-4 py-6 text-center">
+                          <p className="text-sm text-dark-500">
+                            No cashier sales recorded for this date.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
 
             {showAddStaff && (
               <div className="p-5 rounded-xl bg-dark-900 border border-dark-700 space-y-4">

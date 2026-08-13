@@ -440,7 +440,7 @@ export default function POSPage() {
   if (loading) return <Spinner label="Loading till..." />;
 
   return (
-    <div className="animate-fadeIn flex flex-col lg:flex-row gap-4 lg:h-[calc(100vh-8rem)]">
+    <div className="animate-fadeIn flex flex-col lg:flex-row gap-4">
       {/* Catalogue */}
       <div className="flex-1 flex flex-col min-h-0">
         <div className="space-y-3 mb-4">
@@ -564,7 +564,7 @@ export default function POSPage() {
       </div>
 
       {/* Cart */}
-      <div className="w-full lg:w-96 glass-card rounded-2xl flex flex-col lg:max-h-full">
+      <div className="w-full lg:w-96 glass-card rounded-2xl flex flex-col lg:max-h-full lg:mt-4">
         <div className="p-4 border-b border-dark-800 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-white">Current Sale</h2>

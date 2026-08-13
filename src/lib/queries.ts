@@ -7,8 +7,9 @@ import {
   inventoryLogs,
   users,
   settings,
+  salePayments,
 } from "@/db/schema";
-import { sql, gte, desc, eq, asc, and } from "drizzle-orm";
+import { sql, gte, lte, desc, eq, asc, and } from "drizzle-orm";
 
 /** Server-side data access shared by dashboard, reports and inventory pages. */
 
@@ -196,6 +197,229 @@ export async function getPeriodSummary(since: Date): Promise<PeriodSummary> {
     itemsSold: itemRow?.items ?? 0,
     averageBasket: transactions > 0 ? revenue / transactions : 0,
   };
+}
+
+
+export async function getCashUpDates(start: Date, end: Date) {
+  const rows = await db
+    .select({
+      day: sql<string>`to_char(${sales.createdAt}, 'YYYY-MM-DD')`,
+      total: sql<string>`COALESCE(SUM(${sales.total}), 0)`,
+      transactions: sql<number>`COUNT(*)::int`,
+    })
+    .from(sales)
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end)
+      )
+    )
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+
+  return rows.map((r) => ({
+    day: r.day,
+    total: Number(r.total),
+    transactions: r.transactions,
+  }));
+}
+
+export async function getCashUpDay(day: string) {
+  const start = new Date(`${day}T00:00:00`);
+  const end = new Date(`${day}T23:59:59.999`);
+
+  const [summary] = await db
+    .select({
+      total: sql<string>`COALESCE(SUM(${sales.total}), 0)`,
+      transactions: sql<number>`COUNT(*)::int`,
+    })
+    .from(sales)
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end)
+      )
+    );
+
+  const payments = await db
+    .select({
+      method: salePayments.method,
+      amount: sql<string>`COALESCE(SUM(${salePayments.amount}), 0)`,
+    })
+    .from(salePayments)
+    .innerJoin(sales, eq(salePayments.saleId, sales.id))
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end)
+      )
+    )
+    .groupBy(salePayments.method);
+
+  const productsSold = await db
+    .select({
+      productId: saleItems.productId,
+      name: products.name,
+      quantity: sql<number>`SUM(${saleItems.quantity})::int`,
+      revenue: sql<string>`COALESCE(SUM(${saleItems.totalPrice}), 0)`,
+    })
+    .from(saleItems)
+    .innerJoin(sales, eq(saleItems.saleId, sales.id))
+    .innerJoin(products, eq(saleItems.productId, products.id))
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end)
+      )
+    )
+    .groupBy(saleItems.productId, products.name)
+    .orderBy(desc(sql`SUM(${saleItems.quantity})`));
+
+  const transactions = await db
+    .select({
+      id: sales.id,
+      receiptNumber: sales.receiptNumber,
+      total: sales.total,
+      paymentMethod: sales.paymentMethod,
+      createdAt: sales.createdAt,
+      userId: sales.userId,
+    })
+    .from(sales)
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end)
+      )
+    )
+    .orderBy(desc(sales.createdAt));
+
+  return {
+    total: Number(summary?.total ?? 0),
+    transactions: summary?.transactions ?? 0,
+    payments: payments.map((p) => ({
+      method: p.method,
+      amount: Number(p.amount),
+    })),
+    productsSold: productsSold.map((p) => ({
+      productId: p.productId,
+      name: p.name,
+      quantity: p.quantity,
+      revenue: Number(p.revenue),
+    })),
+  };
+}
+
+export async function getCashUpByCashier(day: string) {
+  const start = new Date(`${day}T00:00:00`);
+  const end = new Date(`${day}T23:59:59.999`);
+
+  const salesByCashier = await db
+    .select({
+      userId: users.id,
+      fullName: users.fullName,
+      displayName: users.displayName,
+      role: users.role,
+      transactions: sql<number>`COUNT(*)::int`,
+      revenue: sql<string>`COALESCE(SUM(${sales.total}), 0)`,
+    })
+    .from(sales)
+    .innerJoin(users, eq(sales.userId, users.id))
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end),
+        sql`${users.role} IN ('cashier', 'manager')`
+      )
+    )
+    .groupBy(
+      users.id,
+      users.fullName,
+      users.displayName,
+      users.role
+    );
+
+  const paymentsByCashier = await db
+    .select({
+      userId: users.id,
+      cash: sql<string>`
+        COALESCE(
+          SUM(
+            CASE
+              WHEN ${salePayments.method} = 'cash'
+              THEN ${salePayments.amount}
+              ELSE 0
+            END
+          ),
+          0
+        )
+      `,
+      card: sql<string>`
+        COALESCE(
+          SUM(
+            CASE
+              WHEN ${salePayments.method} = 'card'
+              THEN ${salePayments.amount}
+              ELSE 0
+            END
+          ),
+          0
+        )
+      `,
+      other: sql<string>`
+        COALESCE(
+          SUM(
+            CASE
+              WHEN ${salePayments.method} NOT IN ('cash', 'card')
+              THEN ${salePayments.amount}
+              ELSE 0
+            END
+          ),
+          0
+        )
+      `,
+    })
+    .from(salePayments)
+    .innerJoin(sales, eq(salePayments.saleId, sales.id))
+    .innerJoin(users, eq(sales.userId, users.id))
+    .where(
+      and(
+        gte(sales.createdAt, start),
+        lte(sales.createdAt, end),
+        sql`${users.role} IN ('cashier', 'manager')`
+      )
+    )
+    .groupBy(users.id);
+
+  const paymentMap = new Map(
+    paymentsByCashier.map((row) => [
+      row.userId,
+      {
+        cash: Number(row.cash ?? 0),
+        card: Number(row.card ?? 0),
+        other: Number(row.other ?? 0),
+      },
+    ])
+  );
+
+  return salesByCashier.map((row) => {
+    const payments = paymentMap.get(row.userId) ?? {
+      cash: 0,
+      card: 0,
+      other: 0,
+    };
+
+    return {
+      userId: row.userId,
+      name: row.displayName || row.fullName,
+      fullName: row.fullName,
+      role: row.role,
+      transactions: Number(row.transactions ?? 0),
+      revenue: Number(row.revenue ?? 0),
+      cash: payments.cash,
+      card: payments.card,
+      other: payments.other,
+    };
+  });
 }
 
 export async function getDailyTrend(days: number) {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { users, sales } from "@/db/schema";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { requireRole } from "@/lib/auth";
 
 function todayStart() {
@@ -10,7 +10,7 @@ function todayStart() {
   return d;
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     await requireRole(["owner", "manager"]);
 
@@ -30,7 +30,18 @@ export async function GET() {
       )
       .orderBy(desc(users.createdAt));
 
-    const today = todayStart();
+    const { searchParams } = new URL(req.url);
+    const selectedDate = searchParams.get("date");
+
+    const dateStart = selectedDate
+      ? new Date(`${selectedDate}T00:00:00`)
+      : todayStart();
+
+    const dateEnd = selectedDate
+      ? new Date(`${selectedDate}T23:59:59.999`)
+      : new Date();
+
+    const today = dateStart;
 
     const performance = await Promise.all(
       staff.map(async (member) => {
@@ -51,7 +62,8 @@ export async function GET() {
           .where(
             and(
               eq(sales.userId, member.id),
-              gte(sales.createdAt, today)
+              gte(sales.createdAt, today),
+              lte(sales.createdAt, dateEnd)
             )
           );
 
